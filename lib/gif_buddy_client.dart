@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -21,34 +23,6 @@ class GifBuddyClient {
   final String host;
 
   String get _base => 'http://$host';
-
-  Future<void> sendText(String text) async {
-    if (text.length > 160 || text.codeUnits.any((c) => c < 32 || c > 126)) {
-      throw ArgumentError(
-        'Use up to 160 printable letters, numbers, or symbols (no emoji).',
-      );
-    }
-    final dio = Dio(
-      BaseOptions(
-        connectTimeout: const Duration(seconds: 5),
-        sendTimeout: const Duration(seconds: 10),
-        receiveTimeout: const Duration(seconds: 10),
-      ),
-    );
-    try {
-      await dio.post<Object?>(
-        '$_base/text',
-        data: {'text': text},
-        options: Options(contentType: Headers.formUrlEncodedContentType),
-      );
-    } on DioException catch (e) {
-      throw DeviceUnreachableException(
-        'Could not send text to $host: ${e.response?.data ?? e.message}',
-      );
-    } finally {
-      dio.close(force: true);
-    }
-  }
 
   /// Tell the device a GIF is on its way so it shows its loading animation
   /// while the phone downloads from Giphy. Best effort: errors are ignored,
@@ -149,13 +123,16 @@ class GifBuddyClient {
     );
     var bodyFullySentLogged = false;
     try {
-      final res = await dio.post<Map<String, dynamic>>(
+      // Read the reply as plain text: success is JSON, but errors (e.g. 413)
+      // come back as plain text, and asking Dio for JSON made those fail to
+      // parse and look like "device unreachable".
+      final res = await dio.post<String>(
         '$_base/gif',
         data: Stream.fromIterable([bytes]),
         options: Options(
           contentType: 'application/octet-stream',
           headers: {Headers.contentLengthHeader: bytes.length},
-          responseType: ResponseType.json,
+          responseType: ResponseType.plain,
           validateStatus: (s) => s != null && s < 500,
         ),
         onSendProgress: (sent, total) {
@@ -172,8 +149,12 @@ class GifBuddyClient {
         '[gif-buddy:upload] status=${res.statusCode} body=${res.data}',
       );
       if (res.statusCode == 200) {
-        final size = res.data?['size'];
-        return size is int ? size : bytes.length;
+        try {
+          final size = (jsonDecode(res.data ?? '') as Map<String, dynamic>)['size'];
+          return size is int ? size : bytes.length;
+        } on FormatException {
+          return bytes.length;                  // uploaded fine, odd reply body
+        }
       }
       if (res.statusCode == 413) {
         throw PayloadTooLargeException(

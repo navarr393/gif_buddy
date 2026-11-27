@@ -42,35 +42,6 @@ class _MyHomePageState extends State<MyHomePage> {
   GiphyGif? _gif;
   String _host = DeviceSettings.defaultHost;
   bool? _deviceOnline;
-  final _textController = TextEditingController();
-  bool _sendingText = false;
-
-  @override
-  void dispose() {
-    _textController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _sendText() async {
-    setState(() => _sendingText = true);
-    try {
-      await GifBuddyClient(_host).sendText(_textController.text);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _textController.text.isEmpty
-                ? 'LED text cleared.'
-                : 'Text sent to badge.',
-          ),
-        ),
-      );
-    } catch (e) {
-      if (mounted) _showError(e.toString());
-    } finally {
-      if (mounted) setState(() => _sendingText = false);
-    }
-  }
 
   @override
   void initState() {
@@ -366,31 +337,6 @@ class _MyHomePageState extends State<MyHomePage> {
                 ),
               ],
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: _textController,
-                  maxLength: 160,
-                  maxLines: 1,
-                  decoration: const InputDecoration(
-                    labelText: 'Scrolling badge text',
-                    hintText: 'HELLO FROM GIF BUDDY',
-                    helperText:
-                        'Letters, numbers and symbols. Empty text clears the LEDs.',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                FilledButton.icon(
-                  onPressed: _sendingText ? null : _sendText,
-                  icon: const Icon(Icons.send),
-                  label: Text(_sendingText ? 'Sending…' : 'Send text'),
-                ),
-              ],
-            ),
-          ),
           Expanded(
             child: SafeArea(
               child: Center(

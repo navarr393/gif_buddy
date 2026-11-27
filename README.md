@@ -1,8 +1,7 @@
 # GIF Buddy — Flutter companion app
 
-Send GIFs to an ESP32 badge's round TFT and scrolling text to its optional LED
-matrix over local Wi-Fi. This app works with the GIF Buddy receiver in the
-`e_badge` Arduino sketch.
+Send GIFs and stickers from GIPHY to an ESP32 badge's round display over local
+Wi-Fi. This app works with the GIF Buddy receiver in the `e_badge` Arduino sketch.
 
 ## What you need
 
@@ -90,8 +89,8 @@ In VS Code, the included `.vscode/launch.json` passes the file automatically, so
 Do not paste the key into the ESP32 firmware or use the OpenWeather key from the
 weather sketch—those are different services.
 
-**Text sending does not use GIPHY and does not need a GIPHY key.** The bundled
-`assets/gengar.gif` test send also bypasses GIPHY search/download.
+The bundled `assets/gengar.gif` test send bypasses GIPHY search/download and
+does not need a key.
 
 ## 3. Get dependencies and run
 
@@ -156,7 +155,8 @@ in this app. The app communicates with the badge using local HTTP on port 80.
    transparent backgrounds).
 2. Search for and select a GIF or sticker.
 3. Wait for the download/upload and success message.
-4. The TFT displays the uploaded GIF; the LED text continues independently.
+4. The badge shows a loading animation while the GIF downloads and uploads,
+   then plays it.
 
 The app prefers GIPHY's animated **200px-wide** rendition to suit the badge's
 decoder and memory. The transfer limit is **4 MB**. The current firmware also
@@ -170,22 +170,8 @@ corners. The app preview and the physical round display need not look identical.
 For a quick test without a GIPHY key, use the **bug icon** in the app bar to send
 the bundled `assets/gengar.gif` file. This tests app-to-device transfer directly.
 
-## 6. Send scrolling text
-
-1. Enter a message in **Scrolling badge text**.
-2. Tap **Send text**.
-3. The badge's LED matrix scrolls the new message.
-
-- Maximum **160 printable ASCII characters** (letters, numbers, spaces, punctuation).
-- Emoji, accented characters, and newlines are not supported by the current endpoint.
-- Send an **empty field** to clear the LEDs.
-- Text color, brightness, speed, and matrix orientation are set in the Arduino
-  firmware's `MatrixScroller.h`, not the app.
-- With a TFT-only DevKit, GIFs work if PSRAM is available, but text has no visible
-  output because the LED matrix is absent.
-
-Received GIFs and text are stored in the badge's RAM. Resetting or powering off
-restores its startup defaults. **No LittleFS upload is needed for app-sent content.**
+Received GIFs are stored in the badge's RAM. Resetting or powering off restores
+its startup defaults. **No LittleFS upload is needed for app-sent content.**
 
 ## Troubleshooting
 
@@ -198,8 +184,6 @@ restores its startup defaults. **No LittleFS upload is needed for app-sent conte
 | Device appears offline | Check the firmware is running, the host/IP is correct, both endpoints can reach each other, and local-network access is allowed. Try the IP instead of `.local`. |
 | GIF upload rejected as too large | Choose a smaller GIF; the device may have less free PSRAM than the 4 MB transfer ceiling. |
 | GIF received but display remains blank | Check the badge's Serial Monitor for decoding errors and confirm PSRAM is enabled in its board settings. |
-| Text rejected | Remove emoji/newlines/non-ASCII characters and keep the message within 160 characters. |
-| Text endpoint returns 404 | The board may still run the original GIF-only firmware; flash the updated `e_badge` receiver. |
 | `No Xcode build settings have been found` | Inspect the detailed output with `flutter run -v`. In this project, device-only `SUPPORTED_PLATFORMS` caused the failure; keep `iphoneos iphonesimulator` enabled and verify the simulator runtime is installed. |
 
 Android debug runs use the development manifest's network permission. Before
@@ -217,15 +201,16 @@ flutter analyze
 flutter test
 ```
 
-Client/widget tests cover encoded text, clearing, unsupported/overlong text,
-device rejection, and the text controls. Tests do not replace testing real GIF
-playback and network access on the badge.
+Client tests cover the `/loading` signal (including an unreachable device),
+uploading GIF bytes to `/gif`, and the too-large (413) error. Widget tests cover
+the GIF/sticker buttons and the "no API key" message. Tests do not replace
+testing real GIF playback and network access on the badge.
 
 ## Important files
 
 | File | Purpose |
 | --- | --- |
-| `lib/main.dart` | UI, GIF/sticker selection/upload, text controls |
+| `lib/main.dart` | UI, GIF/sticker selection and upload |
 | `giphy.env.example.json` | Template for your local `giphy.env.json` (GIPHY key, git-ignored) |
 | `lib/gif_buddy_client.dart` | Badge HTTP client and transfer/error handling |
 | `lib/device_settings.dart` | Saved badge hostname/IP |

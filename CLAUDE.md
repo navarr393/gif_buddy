@@ -35,7 +35,14 @@ Entry point `lib/main.dart`. The app is one screen plus a settings screen.
 
 ## Tests
 
-`test/widget_test.dart` is **stale `flutter create` boilerplate** — it asserts a counter UI (`find.text('0')`, tapping `Icons.add`) that has never existed in this app. `flutter test` will fail until this is rewritten against the real `MyHomePage`. Don't treat the failure as a regression you caused. Rewriting it likely requires faking `GifBuddyClient` and stubbing `SharedPreferences` (`SharedPreferences.setMockInitialValues({})`).
+`flutter test` should pass (6 tests).
+
+- `test/gif_buddy_client_test.dart` runs a real local `HttpServer` on loopback and checks `showLoading()` (GET `/loading`, and that it never throws when the device is unreachable) and `uploadGif()` (raw octet-stream POST to `/gif`, size from the JSON reply, HTTP 413 → `PayloadTooLargeException`).
+- `test/widget_test.dart` pumps `MyApp` with `SharedPreferences.setMockInitialValues({})` and checks the GIF/sticker buttons (found by tooltip) and that, with no `GIPHY_API_KEY` (tests don't use `--dart-define-from-file`), tapping shows the "No Giphy API key" message instead of opening the picker.
+
+`uploadGif` reads replies as plain text on purpose: the device answers errors like 413 with plain text, and `ResponseType.json` turned those into parse failures reported as "device unreachable".
+
+The scrolling-text feature (`/text`, LED matrix) was removed; it belonged to an older badge project.
 
 ## Platform scaffolding
 

@@ -4,18 +4,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:gif_buddy/main.dart';
 
 void main() {
-  testWidgets('badge text controls validate unsupported characters', (
+  testWidgets('home screen has GIF and sticker buttons and no text field', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
-    expect(find.text('Scrolling badge text'), findsOneWidget);
-    expect(find.text('Send text'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'hello 🌞');
-    await tester.tap(find.text('Send text'));
+    expect(find.byTooltip('Search GIFs'), findsOneWidget);
+    expect(find.byTooltip('Search stickers'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('without a Giphy key, picking explains how to add one', (
+    tester,
+  ) async {
+    // Tests run without --dart-define-from-file, so the key is empty here.
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
-    expect(find.textContaining('no emoji'), findsOneWidget);
-    expect(find.text('Send text'), findsOneWidget);
+    await tester.tap(find.byTooltip('Search GIFs'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No Giphy API key'), findsOneWidget);
   });
 }
