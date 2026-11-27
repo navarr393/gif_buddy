@@ -54,16 +54,41 @@ follow GIPHY's platform-specific key and production requirements.
 
 ### Put the key in the app
 
-Open `lib/main.dart` and replace the empty `_giphyApiKey` value:
+The key is **not** stored in the source code. It's passed in at build time from a
+local file that git ignores, so it never ends up in the repository.
 
-```dart
-const _giphyApiKey = 'YOUR_GIPHY_API_KEY';
-```
+1. Copy the example file:
 
-Hardcoding your own development key here is supported by the current app. Do not
-paste it into the ESP32 firmware or use the OpenWeather key from the weather
-sketch—those are different services. Avoid committing your personal key to a
-public repository. Rebuild/restart the app after changing it.
+   ```sh
+   cp giphy.env.example.json giphy.env.json
+   ```
+
+2. Open `giphy.env.json` and replace the placeholder with your key:
+
+   ```json
+   {
+     "GIPHY_API_KEY": "your-key-here"
+   }
+   ```
+
+3. Always build/run with that file (see step 3 below):
+
+   ```sh
+   flutter run --dart-define-from-file=giphy.env.json
+   ```
+
+`giphy.env.json` is listed in `.gitignore`. **Never commit it, and never paste
+your key into `lib/main.dart`.** Anything committed stays in the git history even
+after you delete it, so if a key does get committed, create a new key in the
+GIPHY dashboard and revoke the old one. The app reads the key with
+`String.fromEnvironment('GIPHY_API_KEY')`; if you build without the file it shows
+a "No Giphy API key in this build" message.
+
+In VS Code, the included `.vscode/launch.json` passes the file automatically, so
+**Run → Start Debugging** works without extra flags.
+
+Do not paste the key into the ESP32 firmware or use the OpenWeather key from the
+weather sketch—those are different services.
 
 **Text sending does not use GIPHY and does not need a GIPHY key.** The bundled
 `assets/gengar.gif` test send also bypasses GIPHY search/download.
@@ -76,15 +101,18 @@ Open a terminal in the app folder containing `pubspec.yaml`:
 cd /path/to/gif_buddy
 flutter pub get
 flutter devices
-flutter run
+flutter run --dart-define-from-file=giphy.env.json
 ```
 
 If more than one target is available, select it explicitly using the ID printed
 by `flutter devices`:
 
 ```sh
-flutter run -d DEVICE_ID
+flutter run -d DEVICE_ID --dart-define-from-file=giphy.env.json
 ```
+
+Release builds need the same flag, for example
+`flutter build ios --release --dart-define-from-file=giphy.env.json`.
 
 Replace `DEVICE_ID` with the real ID. Start a simulator/emulator or connect your
 phone first. A simulator still needs access to the **physical badge** over the
@@ -123,8 +151,10 @@ in this app. The app communicates with the badge using local HTTP on port 80.
 
 ## 5. Send a GIF
 
-1. Tap the **search button** to open the GIPHY picker.
-2. Search for and select a GIF.
+1. Tap the **search button** to open the GIPHY picker, or the smaller
+   **smiley button** above it to search GIPHY **stickers** (animations with
+   transparent backgrounds).
+2. Search for and select a GIF or sticker.
 3. Wait for the download/upload and success message.
 4. The TFT displays the uploaded GIF; the LED text continues independently.
 
@@ -164,7 +194,7 @@ restores its startup defaults. **No LittleFS upload is needed for app-sent conte
 | `flutter: command not found` | Finish the official Flutter installation/PATH setup, then reopen the terminal. |
 | SDK constraint / dependency resolution failure | Check `flutter --version` against the Dart requirement in `pubspec.yaml`. |
 | No devices found | Start the simulator/emulator or connect a configured phone; run `flutter doctor` and `flutter devices`. |
-| GIPHY picker cannot load results | Confirm your key in `lib/main.dart`, internet connectivity, and your key's dashboard status/usage limits. |
+| GIPHY picker cannot load results / 401 Unauthorized | Make sure `giphy.env.json` exists with a valid key and that you built with `--dart-define-from-file=giphy.env.json`. Check internet connectivity and the key's dashboard status/usage limits. |
 | Device appears offline | Check the firmware is running, the host/IP is correct, both endpoints can reach each other, and local-network access is allowed. Try the IP instead of `.local`. |
 | GIF upload rejected as too large | Choose a smaller GIF; the device may have less free PSRAM than the 4 MB transfer ceiling. |
 | GIF received but display remains blank | Check the badge's Serial Monitor for decoding errors and confirm PSRAM is enabled in its board settings. |
@@ -195,7 +225,8 @@ playback and network access on the badge.
 
 | File | Purpose |
 | --- | --- |
-| `lib/main.dart` | UI, GIPHY key, GIF selection/upload, text controls |
+| `lib/main.dart` | UI, GIF/sticker selection/upload, text controls |
+| `giphy.env.example.json` | Template for your local `giphy.env.json` (GIPHY key, git-ignored) |
 | `lib/gif_buddy_client.dart` | Badge HTTP client and transfer/error handling |
 | `lib/device_settings.dart` | Saved badge hostname/IP |
 | `lib/settings_screen.dart` | Device settings UI |

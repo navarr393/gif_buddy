@@ -25,7 +25,7 @@ Entry point `lib/main.dart`. The app is one screen plus a settings screen.
 
 ### Constants worth knowing
 
-- `_giphyApiKey` is hardcoded at the top of `lib/main.dart`. Treat it as a known leak rather than a secret.
+- `_giphyApiKey` comes from `String.fromEnvironment('GIPHY_API_KEY')`. Build/run with `--dart-define-from-file=giphy.env.json` (git-ignored, `{"GIPHY_API_KEY": "..."}`). Without it the app shows a "no API key" error instead of Giphy's 401.
 - `_maxBytes = 4 * 1024 * 1024` (4 MiB) — the device's upload ceiling. This value is duplicated in the size-check logic; if the device limit changes, update both the constant and any expectations in tests.
 
 ## Assets

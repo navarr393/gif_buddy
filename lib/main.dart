@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -9,7 +11,10 @@ import 'settings_screen.dart';
 
 // Create a Giphy API key at https://developers.giphy.com/dashboard/
 // And insert it in the line below:
-const _giphyApiKey = '';
+// Giphy API key, injected at build time so it never lives in the repo:
+//   flutter run --dart-define-from-file=giphy.env.json
+// giphy.env.json is git-ignored and contains {"GIPHY_API_KEY": "..."}.
+const _giphyApiKey = String.fromEnvironment('GIPHY_API_KEY');
 const _maxBytes = 4 * 1024 * 1024;
 
 void main() {
@@ -119,14 +124,26 @@ class _MyHomePageState extends State<MyHomePage> {
     return original?.url;
   }
 
-  Future<void> _pickAndSend() async {
+  /// Pick a GIF (or a sticker, when [sticker] is true) from Giphy and send it
+  /// to the device. Stickers come from Giphy's sticker search/trending and are
+  /// GIFs with transparent backgrounds.
+  Future<void> _pickAndSend({bool sticker = false}) async {
+    if (_giphyApiKey.isEmpty) {
+      _showError(
+        'No Giphy API key in this build. Build with '
+        '--dart-define-from-file=giphy.env.json',
+      );
+      return;
+    }
     await _refreshLiveness();
     if (!mounted) return;
 
-    debugPrint('[gif-buddy] opening Giphy picker…');
+    debugPrint('[gif-buddy] opening Giphy picker (sticker=$sticker)…');
     final gif = await GiphyPicker.pickGif(
       context: context,
       apiKey: _giphyApiKey,
+      sticker: sticker,
+      searchHintText: sticker ? 'Search GIPHY stickers' : 'Search GIPHY',
       appBarBuilder: (context, {title, actions}) => AppBar(
         title: title,
         actions: actions,
@@ -158,6 +175,9 @@ class _MyHomePageState extends State<MyHomePage> {
     final client = GifBuddyClient(_host);
     final progress = ValueNotifier<double?>(null);
     _showProgressDialog(progress);
+    // Start the device's loading animation now (not awaited), so it doesn't
+    // sit frozen on the old GIF while we download this one from Giphy.
+    unawaited(client.showLoading());
 
     try {
       debugPrint('[gif-buddy] downloading from giphy…');
@@ -382,10 +402,27 @@ class _MyHomePageState extends State<MyHomePage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: Colors.red.shade500,
-        onPressed: _pickAndSend,
-        child: const Icon(Icons.search),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          // Stickers: Giphy's transparent-background animations
+          FloatingActionButton.small(
+            heroTag: 'stickers',
+            tooltip: 'Search stickers',
+            backgroundColor: Colors.red.shade300,
+            onPressed: () => _pickAndSend(sticker: true),
+            child: const Icon(Icons.emoji_emotions),
+          ),
+          const SizedBox(height: 12),
+          FloatingActionButton(
+            heroTag: 'gifs',
+            tooltip: 'Search GIFs',
+            backgroundColor: Colors.red.shade500,
+            onPressed: _pickAndSend,
+            child: const Icon(Icons.search),
+          ),
+        ],
       ),
     );
   }

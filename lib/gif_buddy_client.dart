@@ -50,6 +50,26 @@ class GifBuddyClient {
     }
   }
 
+  /// Tell the device a GIF is on its way so it shows its loading animation
+  /// while the phone downloads from Giphy. Best effort: errors are ignored,
+  /// and the device times the loading screen out on its own after ~30 s.
+  Future<void> showLoading() async {
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 2),
+        receiveTimeout: const Duration(seconds: 2),
+        responseType: ResponseType.plain,
+      ),
+    );
+    try {
+      await dio.get<String>('$_base/loading');
+    } catch (e) {
+      debugPrint('[gif-buddy:loading] failed (ignored): $e');
+    } finally {
+      dio.close(force: true);
+    }
+  }
+
   Future<bool> ping() async {
     final dio = Dio(
       BaseOptions(
